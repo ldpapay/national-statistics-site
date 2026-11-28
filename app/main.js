@@ -1,10 +1,12 @@
 // StatAtlas router and state. One hash router, one state object, every control wired:
 // the header year picker, search, region and metric selects, sortable columns,
-// compare checkboxes, chart-type toggles and the compare pickers. Re-rendering is
-// cheap (a dozen countries), so every control simply updates state and re-renders.
+// compare checkboxes, chart-type toggles, the compare pickers and the CSV
+// download. Re-rendering is cheap (a dozen countries), so every control simply
+// updates state and re-renders.
 //
-//   #/                  Overview
+//   #/                  Overview — the dense dashboard
 //   #/countries         Searchable, sortable table of all 12 countries
+//   #/insights          10 data stories computed from the dataset
 //   #/country/<CODE>    One country's profile, 2019-2024 charts and tables
 //   #/compare           Two or three countries side by side
 //   #/rankings          All countries ranked by one indicator
@@ -14,7 +16,7 @@
 // so a screenshot script knows when to capture.
 
 import { COUNTRIES, YEARS } from './data.js';
-import { overviewView, countriesView, countryView, compareView, rankingsView, sourcesView } from './views.js';
+import { overviewView, countriesView, insightsView, countryView, compareView, rankingsView, sourcesView, METRICS } from './views.js';
 
 const app = document.getElementById('app');
 const yearSelect = document.getElementById('yearSelect');
@@ -41,6 +43,7 @@ function route() {
   const parts = hash.replace(/^#\//, '').split('/');
   if (parts[0] === '' || parts[0] === 'overview') return { name: 'overview' };
   if (parts[0] === 'countries') return { name: 'countries' };
+  if (parts[0] === 'insights') return { name: 'insights' };
   if (parts[0] === 'country') return { name: 'country', code: (parts[1] || '').toUpperCase() };
   if (parts[0] === 'compare') return { name: 'compare' };
   if (parts[0] === 'rankings') return { name: 'rankings' };
@@ -51,6 +54,7 @@ function route() {
 const TITLES = {
   overview: 'StatAtlas — National Statistics Explorer',
   countries: 'Countries | StatAtlas',
+  insights: '10 stories the numbers tell | StatAtlas',
   compare: 'Compare countries | StatAtlas',
   rankings: 'Rankings | StatAtlas',
   sources: 'Sources & methods | StatAtlas',
@@ -63,6 +67,7 @@ function render() {
   const r = route();
   let view;
   if (r.name === 'countries') view = countriesView(state);
+  else if (r.name === 'insights') view = insightsView(state);
   else if (r.name === 'country') view = countryView(r.code, state);
   else if (r.name === 'compare') view = compareView(state);
   else if (r.name === 'rankings') view = rankingsView(state);
@@ -82,6 +87,27 @@ function render() {
     window.scrollTo(0, 0);
     window.__shotReady = true;
   });
+}
+
+// Download every figure in the atlas as CSV: 12 countries x 6 years x 8
+// indicators, built from the same data the tables show. Works offline.
+function downloadCsv() {
+  const header = ['country', 'code', 'year', ...METRICS.map((m) => m.key)].join(',');
+  const lines = [header];
+  COUNTRIES.forEach((c) => {
+    YEARS.forEach((y, i) => {
+      lines.push([`"${c.name}"`, c.code, y, ...METRICS.map((m) => c[m.key][i])].join(','));
+    });
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'statatlas-figures-2019-2024.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // All controls inside #app are wired here by delegation, so no view needs its own listeners.
@@ -131,6 +157,7 @@ app.addEventListener('click', (e) => {
     return;
   }
   if (e.target.id === 'compareBtn') { location.hash = '#/compare'; return; }
+  if (e.target.id === 'csvBtn') { downloadCsv(); return; }
   if (e.target.id === 'chartBars' || e.target.id === 'chartLines') {
     state.chartType = e.target.id === 'chartBars' ? 'bars' : 'lines';
     render();

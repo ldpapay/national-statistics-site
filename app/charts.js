@@ -146,3 +146,121 @@ export function drawLineChart(canvas, labels, series, options = {}) {
     });
   }
 }
+
+export function drawHBarChart(canvas, labels, values, options = {}) {
+  const { ctx, w, h } = setup(canvas);
+  const pad = { top: 8, right: 64, bottom: 8, left: 92 };
+  const formatValue = options.formatValue || ((v) => shortNum(v));
+  const max = niceMax(Math.max(...values, 0) * 1.05);
+  const plotW = w - pad.left - pad.right;
+  const plotH = h - pad.top - pad.bottom;
+  const slot = plotH / values.length;
+  const barH = Math.min(16, slot * 0.62);
+  ctx.font = '11px system-ui, sans-serif';
+  values.forEach((v, i) => {
+    const y = pad.top + slot * i + (slot - barH) / 2;
+    const bw = (v / max) * plotW;
+    ctx.fillStyle = i === options.highlight ? AMBER : TEAL;
+    ctx.beginPath();
+    ctx.roundRect(pad.left, y, Math.max(bw, 1), barH, [0, 4, 4, 0]);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(formatValue(v), pad.left + bw + 5, y + barH / 2);
+    ctx.fillStyle = SOFT;
+    ctx.textAlign = 'right';
+    ctx.fillText(labels[i], pad.left - 6, y + barH / 2);
+  });
+  ctx.strokeStyle = GRID;
+  ctx.beginPath();
+  ctx.moveTo(pad.left, pad.top);
+  ctx.lineTo(pad.left, pad.top + plotH);
+  ctx.stroke();
+}
+
+// Scatter / bubble chart: one dot per country, x = GDP per capita (log scale,
+// because $2,592 to $94,897 spans almost 40x), y = life expectancy, bubble
+// area = population. Labels are the country codes, so the chart reads without
+// colour alone (data-visualization skill: never rely on colour alone).
+export function drawScatterChart(canvas, points, options = {}) {
+  const { ctx, w, h } = setup(canvas);
+  const pad = { top: 16, right: 18, bottom: 34, left: 46 };
+  const plotW = w - pad.left - pad.right;
+  const plotH = h - pad.top - pad.bottom;
+  const xs = points.map((p) => Math.log10(p.x));
+  const ys = points.map((p) => p.y);
+  const xLo = Math.floor(Math.min(...xs) * 10) / 10 - 0.1;
+  const xHi = Math.ceil(Math.max(...xs) * 10) / 10;
+  const yLo = Math.floor(Math.min(...ys)) - 1;
+  const yHi = Math.ceil(Math.max(...ys)) + 1;
+  const xAt = (x) => pad.left + ((Math.log10(x) - xLo) / (xHi - xLo)) * plotW;
+  const yAt = (y) => pad.top + plotH - ((y - yLo) / (yHi - yLo)) * plotH;
+  ctx.strokeStyle = GRID;
+  ctx.fillStyle = SOFT;
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.top + ((plotH * i) / 4);
+    const val = yHi - ((yHi - yLo) * i) / 4;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(w - pad.right, y);
+    ctx.stroke();
+    ctx.fillText(val.toFixed(0) + ' yrs', pad.left - 6, y);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let gx = Math.ceil(xLo * 2) / 2; gx <= xHi; gx += 0.5) {
+    const xv = Math.pow(10, gx);
+    const x = pad.left + ((gx - xLo) / (xHi - xLo)) * plotW;
+    ctx.fillStyle = SOFT;
+    ctx.fillText(xv >= 1000 ? '$' + Math.round(xv / 1000) + 'k' : '$' + Math.round(xv), x, pad.top + plotH + 6);
+    ctx.strokeStyle = '#eee7d3';
+    ctx.beginPath();
+    ctx.moveTo(x, pad.top);
+    ctx.lineTo(x, pad.top + plotH);
+    ctx.stroke();
+  }
+  ctx.fillStyle = SOFT;
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(options.xLabel || '', pad.left + plotW / 2, h - 12);
+  points.forEach((p) => {
+    const r = 3 + Math.sqrt(p.size / 1e9) * 5;
+    ctx.beginPath();
+    ctx.arc(xAt(p.x), yAt(p.y), r, 0, Math.PI * 2);
+    ctx.fillStyle = p.highlight ? AMBER : TEAL;
+    ctx.globalAlpha = p.highlight ? 0.95 : 0.75;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+  // Country-code labels, with a tiny de-collision pass: a label that would
+  // sit on top of an earlier one drops a line, and a label near the right
+  // edge flips to the left of its bubble so it is never clipped.
+  ctx.fillStyle = INK;
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  const placed = [];
+  points.forEach((p) => {
+    const r = 3 + Math.sqrt(p.size / 1e9) * 5;
+    const cx = xAt(p.x);
+    const cy = yAt(p.y);
+    const nearRight = cx > w - 78;
+    let lx = nearRight ? cx - r - 4 : cx + r + 3;
+    let ly = cy;
+    ctx.textAlign = nearRight ? 'right' : 'left';
+    const wLabel = ctx.measureText(p.code).width;
+    let tries = 0;
+    while (tries < 3 && placed.some((b) => lx < b.x2 && (nearRight ? lx - wLabel : lx) + wLabel > b.x1 && Math.abs(ly - b.y) < 13)) {
+      ly += 13;
+      tries += 1;
+    }
+    ctx.fillText(p.code, lx, ly);
+    placed.push({ x1: nearRight ? lx - wLabel : lx, x2: nearRight ? lx : lx + wLabel, y: ly });
+  });
+}

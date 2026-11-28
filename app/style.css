@@ -25,7 +25,37 @@ h1 { font-size: 1.9rem; line-height: 1.15; margin: 0 0 .4rem; letter-spacing: -.
 h2 { font-size: 1.3rem; margin: 1.6rem 0 .5rem; }
 h3 { font-size: 1.05rem; margin: 0 0 .35rem; }
 p { margin: .35rem 0 .8rem; }
+h1.tight { font-size: 1.55rem; margin-bottom: .15rem; }
 .lede { color: var(--ink-soft); font-size: 1.05rem; max-width: 62ch; }
+
+/* Dense dashboard (v2): six KPI cards, compact charts, heatmap, stories. */
+.kpis.kpis6 { grid-template-columns: repeat(6, 1fr); gap: .6rem; margin: .8rem 0; }
+.kpis6 .kpi { padding: .6rem .7rem; }
+.kpis6 .k-value { font-size: 1.3rem; }
+.kpis6 .k-sub { font-size: .78rem; }
+canvas.chart-hbar { height: 230px; }
+table.heat th, table.heat td { padding: .28rem .45rem; font-size: .85rem; }
+.heat-neg { background: #f6d5d3; font-weight: 700; }
+.heat-low { background: #fdf0d3; }
+.heat-mid { background: #cfe8ea; }
+.heat-high { background: var(--teal); color: #fff; font-weight: 700; }
+.story-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin: .6rem 0 1rem; }
+.story-card {
+  display: block; background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius);
+  padding: .8rem .95rem; text-decoration: none; color: var(--ink);
+}
+.story-card:hover { border-color: var(--amber); box-shadow: 0 2px 0 var(--amber); }
+.story-card h3 { font-size: 1rem; line-height: 1.3; }
+.story-card p { font-size: .88rem; color: var(--ink-soft); margin: .3rem 0 0; }
+.story-n {
+  display: inline-block; min-width: 1.7rem; text-align: center; font-weight: 800;
+  background: var(--amber); color: #1c1400; border-radius: 999px; padding: .05rem .45rem; font-size: .85rem;
+}
+.story-list .story { position: relative; padding-left: 3.4rem; }
+.story-list .story .story-n { position: absolute; left: 1.1rem; top: 1.05rem; }
+.story-list .story h2 { margin-top: 0; }
+.story-list .story p { max-width: 72ch; }
+.card-grid4 { grid-template-columns: repeat(4, 1fr); }
 
 /* Header */
 .topbar {
@@ -140,7 +170,9 @@ canvas.chart.tall { height: 320px; }
 @media (max-width: 760px) {
   h1 { font-size: 1.55rem; }
   .kpis, .stat-list { grid-template-columns: repeat(2, 1fr); }
-  .grid2, .card-grid { grid-template-columns: 1fr; }
+  .kpis6 { grid-template-columns: repeat(2, 1fr); }
+  .grid2, .card-grid, .story-grid { grid-template-columns: 1fr; }
+  .card-grid4 { grid-template-columns: repeat(2, 1fr); }
   .topbar { gap: .5rem; padding: .6rem .8rem; }
   .mainnav { order: 3; width: 100%; }
   .year-pick { margin-left: 0; }
